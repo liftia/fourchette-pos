@@ -5,7 +5,7 @@ import { call, sentence } from '../lib/api.ts'
 import { euros } from '../lib/format.ts'
 import { useData } from '../lib/useData.ts'
 import { useLock } from '../lib/useLock.ts'
-import type { Bill as BillData } from '../types.ts'
+import type { Bill as BillData, Order } from '../types.ts'
 
 type Props = {
   orderId: number | null
@@ -16,13 +16,15 @@ type Props = {
 export function Bill({ orderId, onPaid, report }: Props) {
   const url = orderId === null ? null : `/api/orders/${orderId}`
   const { data: slip, error, reload } = useData<BillData>(url === null ? null : `${url}/bill`)
+  const { data: order, error: orderError, reload: reloadOrder } = useData<Order>(url)
   const { busy, guard } = useLock()
 
   if (orderId === null) {
     return <p>Aucune commande sélectionnée. Choisissez une table sur le plan de salle.</p>
   }
   if (error !== null) return <LoadError message={error} onRetry={reload} />
-  if (slip === null) return null
+  if (orderError !== null) return <LoadError message={orderError} onRetry={reloadOrder} />
+  if (slip === null || order === null) return null
 
   function pay() {
     return guard(async () => {
@@ -38,6 +40,7 @@ export function Bill({ orderId, onPaid, report }: Props) {
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">
+      <h2 className="font-heading text-2xl leading-snug font-extrabold">Table {order.table}</h2>
       <div className="slip bg-card border-2 border-b-0 px-5 pt-2 pb-8">
         <Table>
         <TableHeader>
